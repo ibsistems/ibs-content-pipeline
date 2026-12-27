@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       topic_id:
-        description: "ID конкретной темы (пусто = следующая pending)"
+        description: "ID темы (пусто = следующая pending)"
         required: false
         default: ""
 
@@ -35,10 +35,9 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-2.5-flash' }}
           GEMINI_FALLBACK_MODEL: ${{ vars.GEMINI_FALLBACK_MODEL || 'gemini-2.5-flash-lite' }}
-        run: |
-          python3 src/generate.py --topic-id "${{ github.event.inputs.topic_id }}"
+        run: python3 src/generate.py --topic-id "${{ github.event.inputs.topic_id }}"
 
-      - name: Run QA Gate (with 1 automatic rewrite retry)
+      - name: Run QA Gate
         if: steps.gen.outputs.topic_id != ''
         id: qa
         env:
@@ -50,16 +49,14 @@ jobs:
           python3 src/qa_gate.py --draft "${{ steps.gen.outputs.draft_path }}"
           CODE=$?
           if [ $CODE -eq 2 ]; then
-            echo "[INFO] QA Gate не пройден. Выполняю 1 автоматическую попытку переписывания..."
             FEEDBACK=$(cat "${{ steps.gen.outputs.draft_path%.json }}.qa_report.md")
             python3 src/generate.py --topic-id "${{ steps.gen.outputs.topic_id }}" --feedback "$FEEDBACK" --out "${{ steps.gen.outputs.draft_path }}"
             python3 src/qa_gate.py --draft "${{ steps.gen.outputs.draft_path }}"
-            CODE=$?
           fi
           set -e
           exit 0
 
-      - name: Create Pull Request (Human-in-the-Loop)
+      - name: Create Pull Request
         if: steps.gen.outputs.topic_id != ''
         env:
           GH_TOKEN: ${{ github.token }}
@@ -71,19 +68,6 @@ jobs:
           git add data/drafts/
           git commit -m "draft: ${{ steps.gen.outputs.topic_id }}"
           git push -f origin "$BRANCH"
-
-          QA_REPORT="$(cat "${{ steps.gen.outputs.qa_report_path }}")"
-          PR_BODY=$(cat <<EOF
-          ### 2-минутный чек-лист перед Merge
-          - [ ] Нет выдуманных цифр, кейсов, цен или налогов (заменить маркеры \`[ПРОВЕРИТЬ ЦИФРУ]\`, если есть)
-          - [ ] Тон соответствует бренду IBS (без рекламной воды)
-          - [ ] Проверены ссылка CTA и заголовок H1
-
-          $QA_REPORT
-          EOF
-          )
-          gh pr create \
-            --base main \
-            --head "$BRANCH" \
-            --title "Черновик [${{ steps.qa.outputs.qa_status }}]: ${{ steps.gen.outputs.title }}" \
-            --body "$PR_BODY" || true
+          printf "### 2-минутный чек-лист перед Merge\n- [ ] Нет выдуманных цифр, кейсов, цен или налогов\n- [ ] Тон соответствует бренду IBS (без рекламной воды)\n- [ ] Проверены ссылка CTA и заголовок H1\n\n" > /tmp/pr_body.md
+          cat "${{ steps.gen.outputs.qa_report_path }}" >> /tmp/pr_body.md
+          gh pr create --base main --head "$BRANCH" --title "Черновик [${{ steps.qa.outputs.qa_status }}]: ${{ steps.gen.outputs.title }}" --body-file /tmp/pr_body.md || true
