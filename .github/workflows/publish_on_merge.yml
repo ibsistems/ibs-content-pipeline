@@ -1,0 +1,110 @@
+name: Publish IBS Site & Syndicate
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "data/drafts/*.json"
+      - "data/articles/*.json"
+      - "data/topics.json"
+      - "static/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Promote merged drafts to published articles
+        env:
+          SITE_BASE_URL: ${{ vars.SITE_BASE_URL || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
+        run: |
+          python3 - << 'PYEOF'
+          import json, os, shutil
+          from pathlib import Path
+
+          root = Path(".")
+          drafts = sorted((root / "data" / "drafts").glob("*.json"))
+          articles_dir = root / "data" / "articles"
+          articles_dir.mkdir(parents=True, exist_ok=True)
+          topics_path = root / "data" / "topics.json"
+          topics = json.loads(topics_path.read_text(encoding="utf-8"))
+          base_url = os.getenv("SITE_BASE_URL", "").rstrip("/")
+
+          changed = False
+          for d in drafts:
+              data = json.loads(d.read_text(encoding="utf-8"))
+              tid = data["id"]
+              shutil.move(str(d), str(articles_dir / f"{tid}.json"))
+              report = d.with_suffix(".qa_report.md")
+              if report.exists():
+                  report.unlink()
+              for t in topics:
+                  if t["id"] == tid:
+                      t["status"] = "published"
+                      t.setdefault("published_urls", {})["github_pages"] = f"{base_url}/articles/{tid}.html"
+                      changed = True
+          if changed:
+              topics_path.write_text(json.dumps(topics, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PYEOF
+
+      - name: Build static site, sitemap, RSS & Dzen RSS
+        env:
+          SITE_BASE_URL: ${{ vars.SITE_BASE_URL || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
+        run: python3 src/build_site.py
+
+      - name: Syndicate to Blogger API v3 (graceful skip)
+        env:
+          SITE_BASE_URL: ${{ vars.SITE_BASE_URL || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
+          BLOGGER_CLIENT_ID: ${{ secrets.BLOGGER_CLIENT_ID }}
+          BLOGGER_CLIENT_SECRET: ${{ secrets.BLOGGER_CLIENT_SECRET }}
+          BLOGGER_REFRESH_TOKEN: ${{ secrets.BLOGGER_REFRESH_TOKEN }}
+          BLOGGER_BLOG_ID: ${{ secrets.BLOGGER_BLOG_ID }}
+        run: python3 src/publish_blogger.py
+
+      - name: Syndicate to Telegra.ph (optional, graceful skip)
+        env:
+          SITE_BASE_URL: ${{ vars.SITE_BASE_URL || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
+          TELEGRAPH_ACCESS_TOKEN: ${{ secrets.TELEGRAPH_ACCESS_TOKEN }}
+        run: python3 src/publish_telegraph.py
+
+      - name: Commit updated topics.json and articles back to main
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name "ibs-content-bot"
+            git config user.email "bot@intelligent-business-systems.local"
+            git add data/
+            git commit -m "chore: mark published topics and save distribution URLs [skip ci]"
+            git push
+          fi
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
