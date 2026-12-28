@@ -43,7 +43,10 @@
       "dzen_rss",
       "telegraph"
     ],
-    "status": "pending",
-    "published_urls": {}
+    "status": "published",
+    "published_urls": {
+      "github_pages": "https://ibsistems.github.io/ibs-content-pipeline/articles/ibs-002-sop-dashboard-automation.html",
+      "telegraph": "https://telegra.ph/Reglamenty-SOP-i-upravlencheskij-dashbord-bez-haosa-v-Excel-12-28"
+    }
   }
 ]
