@@ -12,9 +12,17 @@
     ],
     "target_url": "https://t.me/AllexMaster",
     "cta_text": "Если нужно навести порядок в P&L и платёжном календаре, напишите в Telegram — разберём вашу текущую таблицу на короткой рабочей сессии.",
-    "channels": ["github_pages", "blogger", "dzen_rss", "telegraph"],
-    "status": "pending",
-    "published_urls": {}
+    "channels": [
+      "github_pages",
+      "blogger",
+      "dzen_rss",
+      "telegraph"
+    ],
+    "status": "published",
+    "published_urls": {
+      "github_pages": "https://ibsistems.github.io/ibs-content-pipeline/articles/ibs-001-pnl-cash-gap.html",
+      "telegraph": "https://telegra.ph/Kak-otlichit-pribyl-ot-kassovogo-razryva-v-PL-12-28"
+    }
   },
   {
     "id": "ibs-002-sop-dashboard-automation",
@@ -29,7 +37,12 @@
     ],
     "target_url": "https://t.me/AllexMaster",
     "cta_text": "В Intelligent Business Systems® (IBS) мы помогаем перевести разрозненные таблицы в рабочий регламент на одну страницу и понятный дашборд руководителя — напишите в Telegram, чтобы обсудить структуру под вашу отрасль.",
-    "channels": ["github_pages", "blogger", "dzen_rss", "telegraph"],
+    "channels": [
+      "github_pages",
+      "blogger",
+      "dzen_rss",
+      "telegraph"
+    ],
     "status": "pending",
     "published_urls": {}
   }
