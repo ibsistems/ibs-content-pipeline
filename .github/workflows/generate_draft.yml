@@ -70,5 +70,5 @@ jobs:
           git commit -m "draft: ${{ steps.gen.outputs.topic_id }}"
           git push -f origin "$BRANCH"
           printf "### 2-минутный чек-лист перед Merge\n- [ ] Нет выдуманных цифр, кейсов, цен или налогов\n- [ ] Тон соответствует бренду IBS (без рекламной воды)\n- [ ] Проверены ссылка CTA и заголовок H1\n\n" > /tmp/pr_body.md
-          cat "${{ steps.gen.outputs.qa_report_path }}" >> /tmp/pr_body.md
+          cat data/drafts/*.qa_report.md >> /tmp/pr_body.md || true
           gh pr create --base main --head "$BRANCH" --title "Черновик [${{ steps.qa.outputs.qa_status }}]: ${{ steps.gen.outputs.title }}" --body-file /tmp/pr_body.md || true
