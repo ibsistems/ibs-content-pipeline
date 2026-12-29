@@ -67,8 +67,11 @@
       "dzen_rss",
       "telegraph"
     ],
-    "status": "pending",
-    "published_urls": {}
+    "status": "published",
+    "published_urls": {
+      "github_pages": "https://ibsistems.github.io/ibs-content-pipeline/articles/ibs-003-payment-calendar-control.html",
+      "telegraph": "https://telegra.ph/Platyozhnyj-kalendar-dlya-kontrolya-likvidnosti-i-zashchity-ot-kassovyh-razryvov-12-29"
+    }
   },
   {
     "id": "ibs-004-horeca-service-standards",
