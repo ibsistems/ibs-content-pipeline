@@ -48,5 +48,68 @@
       "github_pages": "https://ibsistems.github.io/ibs-content-pipeline/articles/ibs-002-sop-dashboard-automation.html",
       "telegraph": "https://telegra.ph/Reglamenty-SOP-i-upravlencheskij-dashbord-bez-haosa-v-Excel-12-28"
     }
+  },
+  {
+    "id": "ibs-003-payment-calendar-control",
+    "keyword": "платёжный календарь для контроля ликвидности",
+    "cluster": "finance-analytics",
+    "intent": "informational",
+    "verified_facts": [
+      "Платёжный календарь планирует движения денежных средств на короткие горизонты времени.",
+      "Разделение плановых и фактических поступлений позволяет заранее увидеть кассовый разрыв.",
+      "Регулярная актуализация данных защищает бизнес от спонтанных кассовых разрывов."
+    ],
+    "target_url": "https://t.me/AllexMaster",
+    "cta_text": "Если хотите внедрить прозрачный платёжный календарь под задачи вашего бизнеса, напишите нам в Telegram для разбора задачи.",
+    "channels": [
+      "github_pages",
+      "blogger",
+      "dzen_rss",
+      "telegraph"
+    ],
+    "status": "pending",
+    "published_urls": {}
+  },
+  {
+    "id": "ibs-004-horeca-service-standards",
+    "keyword": "стандарты сервиса 5 звезд в horeca",
+    "cluster": "horeca-service",
+    "intent": "commercial_investigation",
+    "verified_facts": [
+      "Высокий уровень сервиса в HoReCa держится на повторяемых стандартах обслуживания.",
+      "Четкие регламенты для персонала снижают зависимость качества от человеческого фактора.",
+      "Контроль соблюдения стандартов напрямую влияет на повторные визиты гостей."
+    ],
+    "target_url": "https://t.me/AllexMaster",
+    "cta_text": "Если нужно систематизировать стандарты сервиса в вашем заведении, напишите нам в Telegram для разбора задачи.",
+    "channels": [
+      "github_pages",
+      "blogger",
+      "dzen_rss",
+      "telegraph"
+    ],
+    "status": "pending",
+    "published_urls": {}
+  },
+  {
+    "id": "ibs-005-local-ai-routine-automation",
+    "keyword": "автоматизация рутины с помощью локальных ии ассистентов",
+    "cluster": "local-ai",
+    "intent": "informational",
+    "verified_facts": [
+      "Локальные ИИ-ассистенты обрабатывают рутинные запросы без передачи конфиденциальных данных во внешние облачные сервисы.",
+      "Автоматизация повторяющихся текстовых и аналитических задач освобождает время команды для более важных процессов.",
+      "Внедрение ИИ-инструментов требует предварительной стандартизации регламентов работы."
+    ],
+    "target_url": "https://t.me/AllexMaster",
+    "cta_text": "Если вы хотите безопасно внедрить локальных ИИ-ассистентов для рутинных задач, напишите нам в Telegram для разбора задачи.",
+    "channels": [
+      "github_pages",
+      "blogger",
+      "dzen_rss",
+      "telegraph"
+    ],
+    "status": "pending",
+    "published_urls": {}
   }
 ]
