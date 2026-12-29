@@ -4,71 +4,79 @@ on:
   schedule:
     - cron: "0 5 * * 1,4"
   workflow_dispatch:
-    inputs:
-      topic_id:
-        description: "ID темы (пусто = следующая pending)"
-        required: false
-        default: ""
 
 permissions:
   contents: write
   pull-requests: write
+  actions: write
 
 jobs:
-  draft:
+  generate-draft:
     runs-on: ubuntu-latest
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.8-flash' }}
+      GEMINI_FALLBACK_MODEL: ${{ vars.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite' }}
+      GH_TOKEN: ${{ github.token }}
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.11"
 
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Generate draft article
+      - name: Configure git bot
+        run: |
+          git config user.name "ibs-content-bot"
+          git config user.email "bot@ibsistems.github.io"
+
+      - name: Auto-generate new IBS topics if queue is empty
+        run: |
+          python3 src/auto_topics.py
+          if ! git diff --quiet data/topics.json; then
+            git add data/topics.json
+            git commit -m "chore: auto-generate new IBS topics [skip ci]"
+            git push origin main
+          fi
+
+      - name: Generate article draft
         id: gen
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-2.5-flash' }}
-          GEMINI_FALLBACK_MODEL: ${{ vars.GEMINI_FALLBACK_MODEL || 'gemini-2.5-flash-lite' }}
-        run: python3 src/generate.py --topic-id "${{ github.event.inputs.topic_id }}"
+        run: python3 src/generate.py
 
       - name: Run QA Gate
-        if: steps.gen.outputs.topic_id != ''
         id: qa
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-2.5-flash' }}
-          GEMINI_FALLBACK_MODEL: ${{ vars.GEMINI_FALLBACK_MODEL || 'gemini-2.5-flash-lite' }}
-        run: |
-          set +e
-          python3 src/qa_gate.py --draft "${{ steps.gen.outputs.draft_path }}"
-          CODE=$?
-          if [ $CODE -eq 2 ]; then
-            REPORT="${{ steps.gen.outputs.draft_path }}"
-            FEEDBACK=$(cat "${REPORT%.json}.qa_report.md")
-            python3 src/generate.py --topic-id "${{ steps.gen.outputs.topic_id }}" --feedback "$FEEDBACK" --out "${{ steps.gen.outputs.draft_path }}"
-            python3 src/qa_gate.py --draft "${{ steps.gen.outputs.draft_path }}"
-          fi
-          set -e
-          exit 0
+        if: steps.gen.outputs.has_draft == 'true'
+        run: python3 src/qa_gate.py --draft "${{ steps.gen.outputs.draft_path }}"
 
-      - name: Create Pull Request
-        if: steps.gen.outputs.topic_id != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Create PR and auto-merge if PASSED
+        if: steps.gen.outputs.has_draft == 'true'
         run: |
-          BRANCH="draft/${{ steps.gen.outputs.topic_id }}"
-          git config user.name "ibs-content-bot"
-          git config user.email "bot@intelligent-business-systems.local"
+          SLUG="${{ steps.gen.outputs.slug }}"
+          DRAFT_PATH="${{ steps.gen.outputs.draft_path }}"
+          REPORT_PATH="${DRAFT_PATH%.json}.qa_report.md"
+          QA_STATUS="${{ steps.qa.outputs.qa_status }}"
+          BRANCH="draft/${SLUG}"
+
           git checkout -B "$BRANCH"
-          git add data/drafts/
-          git commit -m "draft: ${{ steps.gen.outputs.topic_id }}"
+          git add "$DRAFT_PATH" "$REPORT_PATH"
+          git commit -m "draft: ${SLUG}"
           git push -f origin "$BRANCH"
+
           printf "### 2-минутный чек-лист перед Merge\n- [ ] Нет выдуманных цифр, кейсов, цен или налогов\n- [ ] Тон соответствует бренду IBS (без рекламной воды)\n- [ ] Проверены ссылка CTA и заголовок H1\n\n" > /tmp/pr_body.md
           cat data/drafts/*.qa_report.md >> /tmp/pr_body.md || true
-          gh pr create --base main --head "$BRANCH" --title "Черновик [${{ steps.qa.outputs.qa_status }}]: ${{ steps.gen.outputs.title }}" --body-file /tmp/pr_body.md || true
+
+          PR_URL=$(gh pr create --base main --head "$BRANCH" --title "Черновик [${QA_STATUS}]: ${{ steps.gen.outputs.title }}" --body-file /tmp/pr_body.md)
+          echo "Создан PR: $PR_URL"
+
+          if [ "$QA_STATUS" = "passed" ]; then
+            gh pr merge "$PR_URL" --merge --delete-branch
+            gh workflow run publish_on_merge.yml --ref main || true
+          fi
