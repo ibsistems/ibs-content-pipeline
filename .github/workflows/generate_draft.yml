@@ -49,7 +49,25 @@ jobs:
 
       - name: Generate article draft
         id: gen
-        run: python3 src/generate.py
+        run: |
+          python3 src/generate.py
+          python3 - << 'EOF'
+          import glob, json, os
+          files = sorted(glob.glob("data/drafts/*.json"), key=os.path.getmtime)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              if not files:
+                  out.write("has_draft=false\n")
+              else:
+                  path = files[-1]
+                  with open(path, "r", encoding="utf-8") as f:
+                      data = json.load(f)
+                  slug = os.path.splitext(os.path.basename(path))[0]
+                  title = str(data.get("title") or data.get("h1") or slug).replace("\n", " ")
+                  out.write("has_draft=true\n")
+                  out.write(f"draft_path={path}\n")
+                  out.write(f"slug={slug}\n")
+                  out.write(f"title={title}\n")
+          EOF
 
       - name: Run QA Gate
         id: qa
@@ -62,8 +80,13 @@ jobs:
           SLUG="${{ steps.gen.outputs.slug }}"
           DRAFT_PATH="${{ steps.gen.outputs.draft_path }}"
           REPORT_PATH="${DRAFT_PATH%.json}.qa_report.md"
-          QA_STATUS="${{ steps.qa.outputs.qa_status }}"
           BRANCH="draft/${SLUG}"
+
+          if grep -qi "Отчёт QA Gate: PASSED" "$REPORT_PATH" 2>/dev/null; then
+            QA_STATUS="passed"
+          else
+            QA_STATUS="needs_review"
+          fi
 
           git checkout -B "$BRANCH"
           git add "$DRAFT_PATH" "$REPORT_PATH"
@@ -71,7 +94,7 @@ jobs:
           git push -f origin "$BRANCH"
 
           printf "### 2-минутный чек-лист перед Merge\n- [ ] Нет выдуманных цифр, кейсов, цен или налогов\n- [ ] Тон соответствует бренду IBS (без рекламной воды)\n- [ ] Проверены ссылка CTA и заголовок H1\n\n" > /tmp/pr_body.md
-          cat data/drafts/*.qa_report.md >> /tmp/pr_body.md || true
+          cat "$REPORT_PATH" >> /tmp/pr_body.md || true
 
           PR_URL=$(gh pr create --base main --head "$BRANCH" --title "Черновик [${QA_STATUS}]: ${{ steps.gen.outputs.title }}" --body-file /tmp/pr_body.md)
           echo "Создан PR: $PR_URL"
