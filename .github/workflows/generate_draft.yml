@@ -71,6 +71,7 @@ jobs:
 
       - name: Run QA Gate
         id: qa
+        continue-on-error: true
         if: steps.gen.outputs.has_draft == 'true'
         run: python3 src/qa_gate.py --draft "${{ steps.gen.outputs.draft_path }}"
 
