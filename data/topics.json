@@ -91,8 +91,11 @@
       "dzen_rss",
       "telegraph"
     ],
-    "status": "pending",
-    "published_urls": {}
+    "status": "published",
+    "published_urls": {
+      "github_pages": "https://ibsistems.github.io/ibs-content-pipeline/articles/ibs-004-horeca-service-standards.html",
+      "telegraph": "https://telegra.ph/Standarty-servisa-5-zvezd-v-HoReCa-kak-zafiksirovat-kachestvo-12-31"
+    }
   },
   {
     "id": "ibs-005-local-ai-routine-automation",
